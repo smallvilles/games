@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>메리 크리스마스</title>
+<style>
+  :root {
+    --red: #a3121c; --red-d: #7a0c14; --green: #0f3d26; --cream: #f6ecd2; --gold: #e8b23a;
+    --bg: #12301f; --ink: #fff7e0;
+    --gap: clamp(4px, 1.2vw, 10px);
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    margin: 0; color: var(--ink); background: var(--bg);
+    background-image: radial-gradient(circle at 20% 10%, #1d4d33 0, transparent 45%), radial-gradient(circle at 85% 90%, #4a0b12 0, transparent 40%);
+    font: 16px/1.4 'Malgun Gothic', 'Apple SD Gothic Neo', system-ui, sans-serif;
+    display: flex; flex-direction: column; align-items: center; min-height: 100%;
+  }
+  header { width: min(1100px, 100%); padding: 14px 16px 6px; display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; justify-content: space-between; }
+  h1 { margin: 0; font-size: clamp(20px, 3.4vw, 30px); color: var(--gold); letter-spacing: .02em; }
+  .stats { display: flex; gap: 8px; }
+  .stat { min-width: 76px; padding: 6px 12px; border-radius: 10px; background: #0007; border: 1px solid #ffffff22; text-align: center; }
+  .stat small { display: block; font-size: 12px; opacity: .7; }
+  .stat b { font-size: 20px; font-variant-numeric: tabular-nums; }
+  .bar { width: min(1100px, 100%); padding: 6px 16px 10px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .bar .spacer { flex: 1; }
+  button.ctl {
+    font: inherit; color: var(--ink); background: #0005; border: 1px solid #ffffff33; padding: 8px 16px; border-radius: 999px; cursor: pointer;
+  }
+  button.ctl[aria-pressed="true"] { background: var(--gold); color: #3a2200; border-color: var(--gold); font-weight: 700; }
+  button.ctl.primary { background: var(--red); border-color: #ff8a8a55; font-weight: 700; }
+  button.ctl:hover { filter: brightness(1.15); }
+  button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+
+  main { width: min(1100px, 100%); padding: 0 16px 24px; flex: 1; display: flex; align-items: flex-start; justify-content: center; }
+  #board { --cols: 4; display: grid; grid-template-columns: repeat(var(--cols), 1fr); gap: var(--gap); width: 100%; max-width: calc(var(--cols) * 150px); perspective: 1000px; }
+  #board[data-level="medium"] { --cols: 6; }
+  #board[data-level="hard"] { --cols: 8; }
+  @media (max-width: 640px) { #board[data-level="medium"], #board[data-level="hard"] { --cols: 4; } }
+
+  .card { position: relative; aspect-ratio: 1 / 1; padding: 0; border: 0; background: none; cursor: pointer; transform-style: preserve-3d; transition: transform .45s cubic-bezier(.3,.7,.3,1); -webkit-tap-highlight-color: transparent; }
+  .card.up, .card.done { transform: rotateY(180deg); }
+  .face { position: absolute; inset: 0; border-radius: 10px; backface-visibility: hidden; -webkit-backface-visibility: hidden; overflow: hidden; box-shadow: 0 2px 6px #0008; }
+  .back {
+    background:
+      radial-gradient(circle at 50% 50%, var(--gold) 0 7%, transparent 8%),
+      conic-gradient(from 0deg at 50% 50%, #0000 0 12.5%, #ffffff18 0 25%, #0000 0 37.5%, #ffffff18 0 50%, #0000 0 62.5%, #ffffff18 0 75%, #0000 0 87.5%, #ffffff18 0),
+      linear-gradient(135deg, var(--red), var(--red-d));
+    border: 3px solid var(--gold);
+  }
+  .back::after { content: ""; position: absolute; inset: 10%; border: 2px dashed #e8b23a99; border-radius: 6px; }
+  .front { transform: rotateY(180deg); background: var(--cream); }
+  .front img { width: 100%; height: 100%; display: block; object-fit: cover; }
+  .card.done .front { box-shadow: 0 0 0 3px var(--gold), 0 0 14px #e8b23a99; animation: pop .5s ease; }
+  .card.wrong .front { box-shadow: 0 0 0 3px #ff6b6b; }
+  .card:disabled { cursor: default; }
+  @keyframes pop { 50% { transform: rotateY(180deg) scale(1.08); } }
+  @media (prefers-reduced-motion: reduce) { .card { transition: none; } .card.done .front { animation: none; } }
+
+  dialog { border: 3px solid var(--gold); border-radius: 18px; background: var(--green); color: var(--ink); padding: 24px 28px; text-align: center; max-width: 92vw; }
+  dialog::backdrop { background: #000a; }
+  dialog h2 { margin: 0 0 12px; color: var(--gold); font-size: 26px; }
+  dialog dl { display: grid; grid-template-columns: auto auto; gap: 4px 20px; justify-content: center; margin: 0 0 18px; text-align: left; }
+  dialog dt { opacity: .75; } dialog dd { margin: 0; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .menu { display: flex; gap: 10px; justify-content: center; }
+</style>
+</head>
+<body>
+<header>
+  <h1>메리 크리스마스</h1>
+  <div class="stats">
+    <div class="stat"><small>횟수</small><b id="moves">0</b></div>
+    <div class="stat"><small>시간</small><b id="time">0:00</b></div>
+    <div class="stat"><small>최고</small><b id="best">-</b></div>
+  </div>
+</header>
+<div class="bar" role="group" aria-label="난이도">
+  <button class="ctl" data-level="easy" aria-pressed="false">쉬움</button>
+  <button class="ctl" data-level="medium" aria-pressed="false">보통</button>
+  <button class="ctl" data-level="hard" aria-pressed="false">어려움</button>
+  <span class="spacer"></span>
+  <button class="ctl primary" id="restart">다시 시작</button>
+</div>
+<main><div id="board"></div></main>
+
+<dialog id="win" aria-labelledby="winTitle">
+  <h2 id="winTitle">완성!</h2>
+  <dl><dt>횟수</dt><dd id="wMoves"></dd><dt>시간</dt><dd id="wTime"></dd><dt>최고 기록</dt><dd id="wBest"></dd></dl>
+  <div class="menu"><button class="ctl primary" id="again">한 판 더</button><button class="ctl" id="close">닫기</button></div>
+</dialog>
+
+<script>
+// tiles/t00.webp ~ t34.webp (원본 그림의 칸). 배경색만 다르고 모양이 비슷한 칸은 한 그룹으로 묶어,
+// 한 판에는 그룹마다 한 장만 쓴다(헷갈리는 짝이 섞이지 않게).
+const GROUPS = [
+  [0, 13, 29],          // 산타 얼굴
+  [6],                  // 서 있는 산타
+  [23],                 // 썰매 산타
+  [1, 17, 24],          // 루돌프 얼굴
+  [10, 30],             // 서 있는 루돌프
+  [2, 20, 26, 33],     // 빨간 포인세티아
+  [12],                 // 분홍 포인세티아
+  [3, 18, 25],          // 트리
+  [9, 15],              // 별
+  [7, 16],              // 호랑가시나무
+  [8, 21, 34],          // 눈사람
+  [4, 28, 32],          // 쌓인 선물
+  [5],                  // 초록 리본 선물
+  [14],                 // 파란 선물
+  [22],                 // 갈색 선물
+  [11, 31],             // 오너먼트
+  [19],                 // 지팡이 사탕
+  [27],                 // 눈 결정
+];
+const LEVELS = { easy: 8, medium: 12, hard: 16 };   // 쌍의 수
+const PEEK_MS = { easy: 3000, medium: 5000, hard: 7000 };   // 시작할 때 전체를 보여 주는 시간
+
+const $ = (s) => document.querySelector(s);
+const board = $("#board");
+let level = "easy", cards = [], open = [], matched = 0, moves = 0, started = 0, timer = null, locked = false, peekTimer = null;
+
+const store = {
+  get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
+};
+const fmt = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+const bestOf = (l) => store.get("xmas-memory-best-" + l);
+const showBest = () => { const b = bestOf(level); $("#best").textContent = b ? `${b.moves}회` : "-"; };
+
+function shuffle(a) {
+  for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+  return a;
+}
+
+function stopTimer() { clearInterval(timer); timer = null; }
+function tick() { $("#time").textContent = fmt(Math.floor((Date.now() - started) / 1000)); }
+
+function newGame() {
+  stopTimer();
+  clearTimeout(peekTimer);
+  open = []; matched = 0; moves = 0; started = 0; locked = true;   // 미리보기가 끝날 때까지 잠김
+  $("#moves").textContent = "0"; $("#time").textContent = "0:00";
+  board.dataset.level = level;
+  const pairs = LEVELS[level];
+  const ids = shuffle([...GROUPS]).slice(0, pairs).map((g) => g[Math.floor(Math.random() * g.length)]);
+  const deck = shuffle([...ids, ...ids]);
+  board.replaceChildren();
+  cards = deck.map((id, i) => {
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "card"; b.dataset.id = id;
+    b.setAttribute("aria-label", `카드 ${i + 1}`);
+    b.innerHTML = `<span class="face back"></span><span class="face front"><img alt="" draggable="false" src="tiles/t${String(id).padStart(2, "0")}.webp"></span>`;
+    b.addEventListener("click", () => flip(b));
+    board.append(b);
+    return b;
+  });
+  document.querySelectorAll("[data-level]").forEach((x) => x.setAttribute("aria-pressed", x.dataset.level === level));
+  showBest();
+  peek();
+}
+
+// 시작할 때 모든 카드를 앞면으로 보여 줬다가 덮는다. 시간 측정은 첫 카드를 뒤집을 때 시작한다.
+function peek() {
+  const mine = cards;
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    if (mine !== cards) return;
+    mine.forEach((c) => c.classList.add("up"));
+    peekTimer = setTimeout(() => {
+      mine.forEach((c) => c.classList.remove("up"));
+      locked = false;
+    }, PEEK_MS[level]);
+  }));
+}
+
+function flip(c) {
+  if (locked || c.classList.contains("up") || c.classList.contains("done")) return;
+  if (!started) { started = Date.now(); timer = setInterval(tick, 500); }
+  c.classList.add("up");
+  c.setAttribute("aria-label", `카드 ${cards.indexOf(c) + 1}, 열림`);
+  open.push(c);
+  if (open.length < 2) return;
+
+  moves++; $("#moves").textContent = moves;
+  const [a, b] = open; open = [];
+  if (a.dataset.id === b.dataset.id) {
+    for (const x of [a, b]) { x.classList.replace("up", "done"); x.disabled = true; }
+    if (++matched === LEVELS[level]) finish();
+  } else {
+    locked = true;
+    a.classList.add("wrong"); b.classList.add("wrong");
+    setTimeout(() => {
+      for (const x of [a, b]) { x.classList.remove("up", "wrong"); x.setAttribute("aria-label", `카드 ${cards.indexOf(x) + 1}`); }
+      locked = false;
+    }, 800);
+  }
+}
+
+function finish() {
+  stopTimer(); tick();
+  const secs = Math.floor((Date.now() - started) / 1000);
+  const prev = bestOf(level);
+  const better = !prev || moves < prev.moves || (moves === prev.moves && secs < prev.secs);
+  if (better) store.set("xmas-memory-best-" + level, { moves, secs });
+  const best = better ? { moves, secs } : prev;
+  $("#wMoves").textContent = `${moves}회`; $("#wTime").textContent = fmt(secs);
+  $("#wBest").textContent = `${best.moves}회 · ${fmt(best.secs)}`;
+  showBest();
+  setTimeout(() => $("#win").showModal(), 700);
+}
+
+document.querySelectorAll("[data-level]").forEach((b) => b.addEventListener("click", () => { level = b.dataset.level; newGame(); }));
+$("#restart").addEventListener("click", newGame);
+$("#again").addEventListener("click", () => { $("#win").close(); newGame(); });
+$("#close").addEventListener("click", () => $("#win").close());
+newGame();
+</script>
+</body>
+</html>
